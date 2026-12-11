@@ -407,6 +407,26 @@ namespace FastTests
                 };
             }
 
+            public GoogleCloudSettings GetGoogleCloudSettings(string remoteFolderName, [CallerMemberName] string caller = null)
+            {
+                var settings = GoogleCloudRetryFactAttribute.GoogleCloudSettings;
+                if (settings == null)
+                    return null;
+
+                if (string.IsNullOrEmpty(caller) == false)
+                    remoteFolderName = $"{remoteFolderName}/{caller}";
+
+                if (string.IsNullOrEmpty(settings.RemoteFolderName) == false)
+                    remoteFolderName = $"{settings.RemoteFolderName}/{remoteFolderName}";
+
+                return new GoogleCloudSettings
+                {
+                    BucketName = settings.BucketName,
+                    RemoteFolderName = remoteFolderName,
+                    GoogleCredentialsJson = settings.GoogleCredentialsJson
+                };
+            }
+
         }
     }
 }

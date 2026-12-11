@@ -398,6 +398,71 @@ namespace FastTests.Server.Documents.Attachments
             }
         }
 
+        [RavenTheory(RavenTestCategory.Attachments)]
+        [InlineData(true, false, true)]
+        [InlineData(false, true, true)]
+        [InlineData(true, true, true)]
+        public async Task CanAssertRemoteAttachmentsConfigurationWithGoogleCloudAndAnotherUploader(bool s3, bool azure, bool googleCloud)
+        {
+            using (var store = GetDocumentStore())
+            {
+                var e = await Assert.ThrowsAsync<InvalidOperationException>(async () => await store.Maintenance.SendAsync(new ConfigureRemoteAttachmentsOperation(new RemoteAttachmentsConfiguration()
+                {
+                    Destinations = new Dictionary<string, RemoteAttachmentsDestinationConfiguration>()
+                    {
+                        {
+                            "test", new RemoteAttachmentsDestinationConfiguration()
+                            {
+                                S3Settings = s3 ? new RemoteAttachmentsS3Settings() { BucketName = "testS3Bucket" } : null,
+                                AzureSettings = azure ? new RemoteAttachmentsAzureSettings() { AccountName = "testAzureAccount", StorageContainer = "testAzureContainer" } : null,
+                                GoogleCloudSettings = googleCloud ? new RemoteAttachmentsGoogleCloudSettings() { BucketName = "testGoogleCloudBucket" } : null,
+                            }
+                        }
+                    },
+                    MaxItemsToProcess = 1,
+                    CheckFrequencyInSec = 1,
+                })));
+                Assert.Contains("Only one uploader for RemoteAttachmentsConfiguration can be configured.", e.Message);
+            }
+        }
+
+        [RavenFact(RavenTestCategory.Attachments, LicenseRequired = true)]
+        public async Task CanPutAndGetRemoteAttachmentsConfigurationWithGoogleCloud()
+        {
+            using (var store = GetDocumentStore())
+            {
+                await store.Maintenance.SendAsync(new ConfigureRemoteAttachmentsOperation(new RemoteAttachmentsConfiguration()
+                {
+                    Destinations = new Dictionary<string, RemoteAttachmentsDestinationConfiguration>()
+                    {
+                        {
+                            "GoogleCloud-Users", new RemoteAttachmentsDestinationConfiguration()
+                            {
+                                GoogleCloudSettings = new RemoteAttachmentsGoogleCloudSettings()
+                                {
+                                    BucketName = "test-google-cloud-bucket",
+                                    RemoteFolderName = "attachments/users",
+                                    GoogleCredentialsJson = "{ \"type\": \"service_account\" }"
+                                },
+                                Disabled = false,
+                            }
+                        }
+                    },
+                    CheckFrequencyInSec = 1000
+                }));
+
+                var config = await store.Maintenance.SendAsync(new GetRemoteAttachmentsConfigurationOperation());
+                Assert.Equal(1, config.Destinations.Count);
+                var destination = config.Destinations["GoogleCloud-Users"];
+                Assert.Null(destination.S3Settings);
+                Assert.Null(destination.AzureSettings);
+                Assert.Equal("test-google-cloud-bucket", destination.GoogleCloudSettings.BucketName);
+                Assert.Equal("attachments/users", destination.GoogleCloudSettings.RemoteFolderName);
+                Assert.Equal("{ \"type\": \"service_account\" }", destination.GoogleCloudSettings.GoogleCredentialsJson);
+                Assert.False(destination.Disabled);
+            }
+        }
+
         [RavenFact(RavenTestCategory.Attachments | RavenTestCategory.Indexes)]
         public void RemoteAttachmentIndexWithFlags_ShouldCompile()
         {
