@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Raven.Client.Documents.Operations.Backups;
@@ -39,7 +40,20 @@ public sealed class DownloadFromGoogleCloud : IDownloadSource
 
             // fail here, before the caller starts writing a response, when the object is missing or can't be read
             // (like the S3 and Azure downloads do). otherwise the error shows up only on the first read
-            var obj = await client.GetObjectAsync(path);
+            Google.Apis.Storage.v1.Data.Object obj;
+            try
+            {
+                obj = await client.GetObjectAsync(path);
+            }
+            catch (Google.GoogleApiException e) when (e.HttpStatusCode == HttpStatusCode.NotFound)
+            {
+                // the SDK message starts with "The service storage has thrown an exception. HttpStatusCode is NotFound."
+                throw new FileNotFoundException($"No such object '{path}' in Google Cloud bucket '{_settings.BucketName}'.", path, e);
+            }
+            catch (Google.GoogleApiException e) when (e.HttpStatusCode == HttpStatusCode.Forbidden)
+            {
+                throw new InvalidOperationException($"The Google credentials don't allow reading '{path}' from Google Cloud bucket '{_settings.BucketName}'.", e);
+            }
 
             var download = client.DownloadObject(path);
             return new OwningDownloadStream(download, (long?)obj.Size, path, client, cts);
@@ -57,23 +71,27 @@ public sealed class DownloadFromGoogleCloud : IDownloadSource
         // the clients are owned by the streams returned from GetStream
     }
 
-    private sealed class OwningDownloadStream : Stream
+    /// <summary>
+    /// Read-only stream over a running download that owns what the download needs (its client and cancellation),
+    /// and fails when the download ends before the object's full size.
+    /// </summary>
+    public sealed class OwningDownloadStream : Stream
     {
         private readonly Stream _inner;
         private readonly long? _expectedLength;
         private readonly string _path;
-        private readonly RavenGoogleCloudClient _client;
+        private readonly IDisposable _owner;
         private readonly CancellationTokenSource _cts;
         private long _position;
         private bool _disposed;
 
-        public OwningDownloadStream(Stream inner, long? expectedLength, string path, RavenGoogleCloudClient client, CancellationTokenSource cts)
+        public OwningDownloadStream(Stream inner, long? expectedLength, string path, IDisposable owner, CancellationTokenSource cts)
         {
-            _inner = inner;
+            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
             _expectedLength = expectedLength;
             _path = path;
-            _client = client;
-            _cts = cts;
+            _owner = owner;
+            _cts = cts ?? throw new ArgumentNullException(nameof(cts));
         }
 
         public override bool CanRead => true;
@@ -133,7 +151,7 @@ public sealed class DownloadFromGoogleCloud : IDownloadSource
                 // stop the background download if the stream wasn't read to the end
                 _cts.Cancel();
                 _inner.Dispose();
-                _client.Dispose();
+                _owner?.Dispose();
                 _cts.Dispose();
             }
 
