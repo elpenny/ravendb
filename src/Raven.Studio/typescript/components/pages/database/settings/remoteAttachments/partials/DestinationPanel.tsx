@@ -20,15 +20,21 @@ import { remoteAttachmentsSelectors } from "components/pages/database/settings/r
 import { FormProvider, SubmitHandler, useForm, useWatch } from "react-hook-form";
 import {
     defaultAzureFormData,
+    defaultGoogleCloudFormData,
     defaultS3FormData,
 } from "components/common/formDestinations/utils/formDestinationsMapsFromDto";
 import { useAsyncCallback } from "react-async-hook";
-import { mapAzureToDto, mapS3ToDto } from "components/common/formDestinations/utils/formDestinationsMapsToDto";
+import {
+    mapAzureToDto,
+    mapGoogleCloudToDto,
+    mapS3ToDto,
+} from "components/common/formDestinations/utils/formDestinationsMapsToDto";
 import { useEffect } from "react";
 import { remoteAttachmentsActions } from "components/pages/database/settings/remoteAttachments/store/remoteAttachmentsSlice";
 import { FormGroup, FormLabel, FormSelect } from "components/common/Form";
 import {
     RemoteAttachmentsAzureFields,
+    RemoteAttachmentsGoogleCloudFields,
     RemoteAttachmentsS3Fields,
 } from "components/pages/database/settings/remoteAttachments/partials/RemoteAttachmentsFields";
 import ButtonWithSpinner from "components/common/ButtonWithSpinner";
@@ -187,6 +193,11 @@ export function DestinationEditorPanel({ editingDestinationId }: CreateNewDestin
                     mapAzureToDto({ ...formValues.azure, isEnabled: true }),
                     { shouldReportFailedTest: false }
                 );
+            case "googleCloud":
+                return manageServerService.testPeriodicBackupCredentials(
+                    "GoogleCloud",
+                    mapGoogleCloudToDto({ ...formValues.googleCloud, isEnabled: true })
+                );
             default:
                 break;
         }
@@ -198,7 +209,7 @@ export function DestinationEditorPanel({ editingDestinationId }: CreateNewDestin
                 asyncTest.reset();
 
                 const setProviderState = (provider: DestinationProviderType, isEnabled: boolean) => {
-                    const defaults = provider === "s3" ? DEFAULT_S3_FORM_DATA : defaultAzureFormData;
+                    const defaults = defaultFormDataByProvider[provider];
                     if (!values[provider]) {
                         setValue(provider, { ...defaults, isEnabled }, { shouldDirty: true });
                     } else {
@@ -220,6 +231,7 @@ export function DestinationEditorPanel({ editingDestinationId }: CreateNewDestin
             ...data,
             s3: data.provider === "s3" ? data.s3 : null,
             azure: data.provider === "azure" ? data.azure : null,
+            googleCloud: data.provider === "googleCloud" ? data.googleCloud : null,
         };
 
         if (editingDestinationId) {
@@ -260,6 +272,9 @@ export function DestinationEditorPanel({ editingDestinationId }: CreateNewDestin
                     </FormGroup>
                     {formValues.provider === "s3" && <RemoteAttachmentsS3Fields asyncTest={asyncTest} />}
                     {formValues.provider === "azure" && <RemoteAttachmentsAzureFields asyncTest={asyncTest} />}
+                    {formValues.provider === "googleCloud" && (
+                        <RemoteAttachmentsGoogleCloudFields asyncTest={asyncTest} />
+                    )}
                 </ViewSheet.Body>
                 <ViewSheet.Footer className="w-100 p-2 panel-bg-2 border-top d-flex justify-content-between border-secondary">
                     <Button onClick={close} variant="link" className="text-muted">
@@ -307,6 +322,10 @@ function getDefaultValues(
                 editingDestination.provider === "azure"
                     ? { ...defaultAzureFormData, ...editingDestination.azure, isEnabled: true }
                     : null,
+            googleCloud:
+                editingDestination.provider === "googleCloud"
+                    ? { ...defaultGoogleCloudFormData, ...editingDestination.googleCloud, isEnabled: true }
+                    : null,
         };
     }
 
@@ -314,9 +333,16 @@ function getDefaultValues(
         provider: "s3",
         s3: { ...DEFAULT_S3_FORM_DATA, isEnabled: true },
         azure: defaultAzureFormData,
+        googleCloud: defaultGoogleCloudFormData,
     };
 }
 type DestinationProviderType = RemoteAttachmentsDestinationFormData["provider"];
+
+const defaultFormDataByProvider = {
+    s3: DEFAULT_S3_FORM_DATA,
+    azure: defaultAzureFormData,
+    googleCloud: defaultGoogleCloudFormData,
+} satisfies Record<DestinationProviderType, object>;
 
 const providerOptions: SelectOptionWithIcon[] = [
     {
@@ -328,5 +354,10 @@ const providerOptions: SelectOptionWithIcon[] = [
         label: "Azure",
         value: "azure",
         icon: "azure",
+    },
+    {
+        label: "Google Cloud",
+        value: "googleCloud",
+        icon: "cloud",
     },
 ];

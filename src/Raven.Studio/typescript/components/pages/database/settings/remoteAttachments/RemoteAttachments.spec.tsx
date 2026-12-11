@@ -87,4 +87,13 @@ describe("RemoteAttachments", () => {
 
         expect(getFieldByLabel("Storage class").getByText("Standard")).toBeInTheDocument();
     });
+
+    it("shows a Google Cloud destination", async () => {
+        const { screen } = await rtlRender_WithWaitForLoad(
+            <DefaultRemoteAttachments destinationProvider="googleCloud" />
+        );
+
+        expect(screen.getByText("google-cloud-main")).toBeInTheDocument();
+        expect(screen.getByText("Google Cloud")).toBeInTheDocument();
+    });
 });

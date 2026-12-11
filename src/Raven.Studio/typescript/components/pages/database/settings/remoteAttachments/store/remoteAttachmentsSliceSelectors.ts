@@ -5,8 +5,10 @@ import { RemoteAttachmentsDestinationFormData } from "components/pages/database/
 
 const loadStatus = (s: RootState) => s.remoteAttachments.loadStatus;
 
+const ignoredPaths = ["s3.isEnabled", "azure.isEnabled", "googleCloud.isEnabled"];
+
 const areDestinationsDifferent = <T extends object>(current: T, initial: T) =>
-    !isEqual(omit(current, ["s3.isEnabled", "azure.isEnabled"]), omit(initial, ["s3.isEnabled", "azure.isEnabled"]));
+    !isEqual(omit(current, ignoredPaths), omit(initial, ignoredPaths));
 
 const isAnyModified = (s: RootState) => {
     const current = destinationsSelectors.selectAll(s.remoteAttachments);

@@ -1,6 +1,10 @@
 import * as yup from "yup";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { azureSchema, s3Schema } from "components/common/formDestinations/utils/formDestinationsValidation";
+import {
+    azureSchema,
+    googleCloudSchema,
+    s3Schema,
+} from "components/common/formDestinations/utils/formDestinationsValidation";
 import { remoteAttachmentsConstants } from "components/pages/database/settings/remoteAttachments/remoteAttachmentsConstants";
 import { storageClassOptions } from "components/utils/common";
 
@@ -54,6 +58,11 @@ const destinationSchema = yup
             }),
         azure: azureSchema.nullable().when("provider", {
             is: "azure",
+            then: (schema) => schema.required(),
+            otherwise: (schema) => schema.nullable(),
+        }),
+        googleCloud: googleCloudSchema.nullable().when("provider", {
+            is: "googleCloud",
             then: (schema) => schema.required(),
             otherwise: (schema) => schema.nullable(),
         }),

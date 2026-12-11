@@ -23,6 +23,7 @@ function createConfiguration(azureSettings: RemoteAttachmentsAzureSettings): Rem
                 Disabled: false,
                 AzureSettings: azureSettings,
                 S3Settings: null,
+                GoogleCloudSettings: null,
             },
         },
     };
@@ -67,5 +68,45 @@ describe("remoteAttachmentsUtils azure credentials", () => {
 
         expect(azureSettings.SasToken).toBe(sasToken);
         expect(azureSettings.AccountKey).toBeNull();
+    });
+});
+
+describe("remoteAttachmentsUtils google cloud", () => {
+    const googleCloudSettings: Raven.Client.Documents.Attachments.RemoteAttachmentsGoogleCloudSettings = {
+        BucketName: "bucket",
+        RemoteFolderName: "folder",
+        GoogleCredentialsJson: '{ "type": "service_account" }',
+    };
+
+    const configuration: RemoteAttachmentsConfiguration = {
+        Disabled: false,
+        Destinations: {
+            "google-cloud-dest": {
+                Disabled: false,
+                S3Settings: null,
+                AzureSettings: null,
+                GoogleCloudSettings: googleCloudSettings,
+            },
+        },
+    };
+
+    it("maps a Google Cloud destination to the form", () => {
+        const destination = remoteAttachmentsUtils.mapFromDto(configuration).destinations[0];
+
+        expect(destination.provider).toBe("googleCloud");
+        expect(destination.googleCloud.bucketName).toBe("bucket");
+        expect(destination.googleCloud.remoteFolderName).toBe("folder");
+        expect(destination.googleCloud.googleCredentialsJson).toBe('{ "type": "service_account" }');
+        expect(destination.s3).toBeNull();
+        expect(destination.azure).toBeNull();
+    });
+
+    it("keeps the Google Cloud settings, and only them, when a destination round-trips through the form", () => {
+        const roundTripped = remoteAttachmentsUtils.mapToDto(remoteAttachmentsUtils.mapFromDto(configuration));
+        const destination = roundTripped.Destinations["google-cloud-dest"];
+
+        expect(destination.GoogleCloudSettings).toEqual(googleCloudSettings);
+        expect(destination.S3Settings).toBeUndefined();
+        expect(destination.AzureSettings).toBeUndefined();
     });
 });

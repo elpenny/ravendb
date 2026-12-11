@@ -7,13 +7,14 @@ import {
 } from "components/pages/database/settings/remoteAttachments/remoteAttachmentsValidation";
 import {
     defaultAzureFormData,
+    defaultGoogleCloudFormData,
     defaultS3FormData,
     mapAzureAuthTypeFromDto,
 } from "components/common/formDestinations/utils/formDestinationsMapsFromDto";
 import { mapAmazonToDto, mapAzureToDto } from "components/common/formDestinations/utils/formDestinationsMapsToDto";
 import IconName from "../../../../../../typings/server/icons";
 import { DestinationProvider } from "components/pages/database/settings/remoteAttachments/remoteAttachmentsConstants";
-import { S3Destination } from "components/common/formDestinations/utils/formDestinationsTypes";
+import { GoogleCloudDestination, S3Destination } from "components/common/formDestinations/utils/formDestinationsTypes";
 
 type RemoteAttachmentsFormDataWithDestinations = RemoteAttachmentsFormData & {
     destinations: RemoteAttachmentsDestinationFormData[];
@@ -25,11 +26,13 @@ function mapToDto(form: RemoteAttachmentsFormDataWithDestinations): RemoteAttach
     for (const dest of form.destinations ?? []) {
         const s3Settings = dest.provider === "s3" ? mapS3ToDto({ ...dest.s3, isEnabled: true }) : undefined;
         const azureSettings = dest.provider === "azure" ? mapAzureToDto({ ...dest.azure, isEnabled: true }) : undefined;
+        const googleCloudSettings = dest.provider === "googleCloud" ? mapGoogleCloudToDto(dest.googleCloud) : undefined;
 
         destinations[dest.identifier] = {
             Disabled: dest.disabled,
             S3Settings: s3Settings,
             AzureSettings: azureSettings,
+            GoogleCloudSettings: googleCloudSettings,
         };
     }
 
@@ -78,6 +81,7 @@ function mapFromDto(dto: RemoteAttachmentsConfiguration): RemoteAttachmentsFormD
                         storageClass: s3Config.StorageClass,
                     },
                     azure: null,
+                    googleCloud: null,
                 });
             } else if (destinationConfig.AzureSettings) {
                 const azureConfig = destinationConfig.AzureSettings;
@@ -95,6 +99,22 @@ function mapFromDto(dto: RemoteAttachmentsConfiguration): RemoteAttachmentsFormD
                         remoteFolderName: azureConfig.RemoteFolderName,
                     },
                     s3: null,
+                    googleCloud: null,
+                });
+            } else if (destinationConfig.GoogleCloudSettings) {
+                const googleCloudConfig = destinationConfig.GoogleCloudSettings;
+                destinations.push({
+                    provider: "googleCloud",
+                    identifier: destinationIdentifier,
+                    disabled: !!destinationConfig.Disabled,
+                    googleCloud: {
+                        ...defaultGoogleCloudFormData,
+                        bucketName: googleCloudConfig.BucketName,
+                        remoteFolderName: googleCloudConfig.RemoteFolderName,
+                        googleCredentialsJson: googleCloudConfig.GoogleCredentialsJson,
+                    },
+                    s3: null,
+                    azure: null,
                 });
             }
         }
@@ -115,6 +135,8 @@ const getProviderIcon = (provider: string): IconName => {
             return "aws";
         case "azure":
             return "azure";
+        case "googleCloud":
+            return "cloud";
         default:
             return null;
     }
@@ -126,6 +148,8 @@ const getProviderName = (provider: DestinationProvider) => {
             return "Amazon S3";
         case "azure":
             return "Azure";
+        case "googleCloud":
+            return "Google Cloud";
         default:
             return null;
     }
@@ -159,10 +183,21 @@ const mapS3ToDto = (
     };
 };
 
+const mapGoogleCloudToDto = (
+    destination: GoogleCloudDestination
+): Raven.Client.Documents.Attachments.RemoteAttachmentsGoogleCloudSettings => {
+    return {
+        BucketName: destination.bucketName,
+        RemoteFolderName: destination.remoteFolderName,
+        GoogleCredentialsJson: destination.googleCredentialsJson,
+    };
+};
+
 export const remoteAttachmentsUtils = {
     mapToDto,
     mapFromDto,
     getProviderIcon,
     getProviderName,
     mapS3ToDto,
+    mapGoogleCloudToDto,
 };

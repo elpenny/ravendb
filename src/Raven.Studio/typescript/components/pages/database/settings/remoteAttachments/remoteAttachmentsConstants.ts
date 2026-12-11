@@ -1,4 +1,4 @@
-const destinationProviderList = ["s3", "azure"] as const;
+const destinationProviderList = ["s3", "azure", "googleCloud"] as const;
 
 export type DestinationProvider = (typeof destinationProviderList)[number];
 

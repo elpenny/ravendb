@@ -1378,6 +1378,7 @@ return docs[0];`,
                     SasToken: "",
                     StorageContainer: "",
                 },
+                GoogleCloudSettings: null,
             };
         }
 
@@ -1415,6 +1416,25 @@ return docs[0];`,
                         SasToken: "",
                         StorageContainer: "attachments",
                         RemoteFolderName: "",
+                    },
+                    GoogleCloudSettings: null,
+                },
+            },
+        };
+    }
+
+    static remoteAttachmentsConfigurationWithGoogleCloudDestination(): Raven.Client.Documents.Attachments.RemoteAttachmentsConfiguration {
+        return {
+            ...this.remoteAttachmentsConfiguration(),
+            Destinations: {
+                "google-cloud-main": {
+                    Disabled: false,
+                    S3Settings: null,
+                    AzureSettings: null,
+                    GoogleCloudSettings: {
+                        BucketName: "test-bucket",
+                        RemoteFolderName: "attachments",
+                        GoogleCredentialsJson: '{ "type": "service_account" }',
                     },
                 },
             },

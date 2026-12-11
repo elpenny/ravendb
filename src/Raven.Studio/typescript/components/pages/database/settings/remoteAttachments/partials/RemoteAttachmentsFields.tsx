@@ -10,6 +10,9 @@ import Badge from "react-bootstrap/Badge";
 import { availableS3Regions, storageClassOptions } from "components/utils/common";
 import ConnectionTestResult from "components/common/connectionTests/ConnectionTestResult";
 import AzureAuthTypeToggle from "components/common/formDestinations/AzureAuthTypeToggle";
+import useBoolean from "components/hooks/useBoolean";
+import Button from "react-bootstrap/Button";
+import classNames from "classnames";
 
 interface RemoteAttachmentsDestinationFieldsProps {
     asyncTest: UseAsyncReturn<Raven.Server.Web.System.NodeConnectionTestResult, []>;
@@ -265,6 +268,100 @@ export function RemoteAttachmentsAzureFields({ asyncTest }: RemoteAttachmentsDes
                         autoComplete="off"
                     />
                 )}
+            </FormGroup>
+
+            {asyncTest.result?.Error && (
+                <div className="mt-3">
+                    <ConnectionTestResult testResult={asyncTest.result} />
+                </div>
+            )}
+        </div>
+    );
+}
+
+export function RemoteAttachmentsGoogleCloudFields({ asyncTest }: RemoteAttachmentsDestinationFieldsProps) {
+    const { control, getValues } = useFormContext<RemoteAttachmentsDestinationFormData>();
+
+    // a saved key is hidden at first, like the other secrets on this page
+    const { value: isCredentialsJsonVisible, toggle: toggleCredentialsJsonVisible } = useBoolean(
+        !getValues("googleCloud.googleCredentialsJson")
+    );
+
+    return (
+        <div className="mt-3">
+            <FormGroup>
+                <FormLabel>Destination identifier</FormLabel>
+                <FormInput
+                    type="text"
+                    name="identifier"
+                    placeholder="Enter a unique identifier for this remote destination"
+                    control={control}
+                />
+            </FormGroup>
+
+            <FormGroup>
+                <FormLabel className="d-flex gap-1 align-items-center">
+                    Bucket
+                    <PopoverWithHoverWrapper
+                        message={
+                            <>
+                                The bucket must already exist. Use <span className="text-info">Test credentials</span>{" "}
+                                to check that it can be reached.
+                                <hr className="my-2" />
+                                <a href="https://cloud.google.com/storage/docs/bucket-naming" target="_blank">
+                                    <Icon icon="newtab" />
+                                    Bucket naming guidelines
+                                </a>
+                            </>
+                        }
+                    >
+                        <Icon icon="info" color="info" margin="m-0" />
+                    </PopoverWithHoverWrapper>
+                    <ConnectionPill asyncTest={asyncTest} />
+                </FormLabel>
+                <FormInput
+                    name="googleCloud.bucketName"
+                    control={control}
+                    placeholder="e.g. company-attachments"
+                    type="text"
+                    autoComplete="off"
+                />
+            </FormGroup>
+
+            <FormGroup>
+                <FormLabel>
+                    Remote folder name <small className="text-muted fw-light">(optional)</small>
+                </FormLabel>
+                <FormInput
+                    name="googleCloud.remoteFolderName"
+                    control={control}
+                    placeholder="e.g. attachments/orders"
+                    type="text"
+                    autoComplete="off"
+                />
+            </FormGroup>
+
+            <FormGroup>
+                <FormLabel>Google credentials JSON</FormLabel>
+                <FormInput
+                    name="googleCloud.googleCredentialsJson"
+                    control={control}
+                    placeholder="Paste the contents of your Google Cloud service account key file"
+                    type="textarea"
+                    as="textarea"
+                    autoComplete="off"
+                    rows={15}
+                    className={classNames({ "d-none": !isCredentialsJsonVisible })}
+                />
+                <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-fit-content mt-2"
+                    onClick={toggleCredentialsJsonVisible}
+                >
+                    <Icon icon={isCredentialsJsonVisible ? "preview-off" : "preview"} />
+                    {isCredentialsJsonVisible ? "Hide" : "Show"}
+                </Button>
             </FormGroup>
 
             {asyncTest.result?.Error && (

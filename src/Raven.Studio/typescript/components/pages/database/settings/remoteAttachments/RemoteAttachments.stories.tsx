@@ -64,7 +64,12 @@ function getRemoteAttachmentsConfiguration({ hasRemoteDestinations, destinationP
     if (!hasRemoteDestinations) {
         return DatabasesStubs.emptyRemoteAttachmentsConfiguration();
     }
-    return destinationProvider === "azure"
-        ? DatabasesStubs.remoteAttachmentsConfigurationWithAzureDestination()
-        : DatabasesStubs.remoteAttachmentsConfiguration();
+    switch (destinationProvider) {
+        case "azure":
+            return DatabasesStubs.remoteAttachmentsConfigurationWithAzureDestination();
+        case "googleCloud":
+            return DatabasesStubs.remoteAttachmentsConfigurationWithGoogleCloudDestination();
+        default:
+            return DatabasesStubs.remoteAttachmentsConfiguration();
+    }
 }
