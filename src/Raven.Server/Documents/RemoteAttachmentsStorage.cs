@@ -220,7 +220,7 @@ public class RemoteAttachmentsStorage : AbstractBackgroundWorkStorage<DocumentEx
         if (destination.Disabled)
             throw new InvalidOperationException($"Cannot get remote attachment '{key}' because destination for '{remoteId}' is disabled.");
 
-        var settings = UploaderSettings.GenerateDirectUploaderSettingsForAttachments(Database, nameof(AttachmentHandlerProcessorForGetAttachment), destination.S3Settings, destination.AzureSettings);
+        var settings = UploaderSettings.GenerateDirectUploaderSettingsForAttachments(Database, nameof(AttachmentHandlerProcessorForGetAttachment), destination);
         return new DirectFileDownloader(settings, token);
     }
 

@@ -68,6 +68,11 @@ internal static class RemoteAttachmentExtensions
         return settings != null && settings.HasSettings();
     }
 
+    public static bool IsConfigured(this RemoteAttachmentsGoogleCloudSettings settings)
+    {
+        return settings != null && settings.HasSettings();
+    }
+
     /// <summary>
     /// Converts periodic backup <see cref="S3Settings"/> to remote attachments <see cref="RemoteAttachmentsS3Settings"/>.
     /// Ignores backup-specific fields (Disabled, scripts).
@@ -152,6 +157,41 @@ internal static class RemoteAttachmentExtensions
             AccountName = settings.AccountName,
             AccountKey = settings.AccountKey,
             SasToken = settings.SasToken,
+            Disabled = false
+        };
+    }
+
+    /// <summary>
+    /// Converts periodic backup <see cref="GoogleCloudSettings"/> to remote attachments <see cref="RemoteAttachmentsGoogleCloudSettings"/>.
+    /// Ignores backup-specific fields (Disabled, scripts).
+    /// </summary>
+    public static RemoteAttachmentsGoogleCloudSettings ToRemoteAttachmentsGoogleCloudSettings(this GoogleCloudSettings settings)
+    {
+        if (settings == null)
+            return null;
+
+        return new RemoteAttachmentsGoogleCloudSettings
+        {
+            BucketName = settings.BucketName,
+            RemoteFolderName = settings.RemoteFolderName,
+            GoogleCredentialsJson = settings.GoogleCredentialsJson
+        };
+    }
+
+    /// <summary>
+    /// Converts remote attachments <see cref="RemoteAttachmentsGoogleCloudSettings"/> back to periodic backup <see cref="GoogleCloudSettings"/>.
+    /// Returns null if remote settings are null or not minimally configured.
+    /// </summary>
+    public static GoogleCloudSettings ToGoogleCloudSettings(this RemoteAttachmentsGoogleCloudSettings settings)
+    {
+        if (settings == null || settings.HasSettings() == false)
+            return null;
+
+        return new GoogleCloudSettings
+        {
+            BucketName = settings.BucketName,
+            RemoteFolderName = settings.RemoteFolderName,
+            GoogleCredentialsJson = settings.GoogleCredentialsJson,
             Disabled = false
         };
     }

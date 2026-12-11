@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,6 +10,7 @@ using Google.Apis.Storage.v1.Data;
 using Google.Apis.Upload;
 using Google.Cloud.Storage.V1;
 using Newtonsoft.Json.Linq;
+using Raven.Client;
 using Raven.Client.Documents.Operations.Backups;
 using Raven.Server.Documents.PeriodicBackup.DirectUpload;
 using Sparrow;
@@ -273,11 +275,11 @@ namespace Raven.Server.Documents.PeriodicBackup.GoogleCloud
                     }
                 }
 
-                // Optionally include standard properties as metadata
+                // include the standard properties under the same keys the S3 and Azure clients use for their headers
                 if (string.IsNullOrEmpty(obj.ContentType) == false)
-                    metadata["ContentType"] = obj.ContentType;
+                    metadata[Constants.Headers.ContentType] = obj.ContentType;
                 if (obj.Size != null)
-                    metadata["ContentLength"] = obj.Size.ToString();
+                    metadata[Constants.Headers.ContentLength] = obj.Size.Value.ToString(CultureInfo.InvariantCulture);
 
                 return metadata;
             }

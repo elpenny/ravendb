@@ -14,10 +14,11 @@ namespace Raven.Client.Documents.Attachments;
 /// cloud storage providers, reducing database size and improving performance for scenarios with many or large attachments.
 /// </para>
 /// <para>
-/// The configuration supports two mutually exclusive cloud storage providers:
+/// The configuration supports three mutually exclusive cloud storage providers:
 /// <list type="bullet">
 /// <item><description>Amazon S3 (via <see cref="S3Settings"/>)</description></item>
 /// <item><description>Microsoft Azure Blob Storage (via <see cref="AzureSettings"/>)</description></item>
+/// <item><description>Google Cloud Storage (via <see cref="GoogleCloudSettings"/>)</description></item>
 /// </list>
 /// </para>
 /// <para>
@@ -37,7 +38,8 @@ public sealed class RemoteAttachmentsDestinationConfiguration : IDynamicJson
     /// </para>
     /// <para>
     /// When set to <c>false</c>, attachments will be uploaded to the configured cloud storage provider
-    /// (either S3 or Azure) according to the settings specified in <see cref="S3Settings"/> or <see cref="AzureSettings"/>.
+    /// (S3, Azure or Google Cloud) according to the settings specified in <see cref="S3Settings"/>, <see cref="AzureSettings"/>
+    /// or <see cref="GoogleCloudSettings"/>.
     /// </para>
     /// </remarks>
     /// <value><c>true</c> if remote attachments are disabled; otherwise, <c>false</c>. Default is <c>false</c>.</value>
@@ -52,12 +54,12 @@ public sealed class RemoteAttachmentsDestinationConfiguration : IDynamicJson
     /// attachments will be uploaded to the specified S3 bucket using the provided credentials.
     /// </para>
     /// <para>
-    /// This setting is mutually exclusive with <see cref="AzureSettings"/>. Only one cloud storage
+    /// This setting is mutually exclusive with <see cref="AzureSettings"/> and <see cref="GoogleCloudSettings"/>. Only one cloud storage
     /// provider can be configured at a time. The configuration will be validated to ensure this constraint.
     /// </para>
     /// </remarks>
     /// <value>
-    /// The S3 settings configuration or <c>null</c> if Azure is being used instead.
+    /// The S3 settings configuration or <c>null</c> if another provider is being used instead.
     /// </value>
     /// <seealso cref="RemoteAttachmentsS3Settings"/>
     /// <seealso cref="AzureSettings"/>
@@ -72,16 +74,35 @@ public sealed class RemoteAttachmentsDestinationConfiguration : IDynamicJson
     /// attachments will be uploaded to the specified Azure storage container using the provided credentials.
     /// </para>
     /// <para>
-    /// This setting is mutually exclusive with <see cref="S3Settings"/>. Only one cloud storage
+    /// This setting is mutually exclusive with <see cref="S3Settings"/> and <see cref="GoogleCloudSettings"/>. Only one cloud storage
     /// provider can be configured at a time. The configuration will be validated to ensure this constraint.
     /// </para>
     /// </remarks>
     /// <value>
-    /// The Azure Blob Storage settings configuration or <c>null</c> if S3 is being used instead.
+    /// The Azure Blob Storage settings configuration or <c>null</c> if another provider is being used instead.
     /// </value>
     /// <seealso cref="RemoteAttachmentsAzureSettings"/>
     /// <seealso cref="S3Settings"/>
     public RemoteAttachmentsAzureSettings AzureSettings { get; set; }
+
+    /// <summary>
+    /// Gets or sets the Google Cloud Storage configuration for remote attachments.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This property configures Google Cloud Storage as the destination for remote attachments. When configured,
+    /// attachments will be uploaded to the specified bucket using the provided service account key.
+    /// </para>
+    /// <para>
+    /// This setting is mutually exclusive with <see cref="S3Settings"/> and <see cref="AzureSettings"/>. Only one cloud storage
+    /// provider can be configured at a time. The configuration will be validated to ensure this constraint.
+    /// </para>
+    /// </remarks>
+    /// <value>
+    /// The Google Cloud Storage settings configuration or <c>null</c> if another provider is being used instead.
+    /// </value>
+    /// <seealso cref="RemoteAttachmentsGoogleCloudSettings"/>
+    public RemoteAttachmentsGoogleCloudSettings GoogleCloudSettings { get; set; }
 
     public override int GetHashCode()
     {
@@ -90,6 +111,7 @@ public sealed class RemoteAttachmentsDestinationConfiguration : IDynamicJson
 
         hashCode.Add(S3Settings != null ? S3Settings.GetHashCode() : 0);
         hashCode.Add(AzureSettings != null ? AzureSettings.GetHashCode() : 0);
+        hashCode.Add(GoogleCloudSettings != null ? GoogleCloudSettings.GetHashCode() : 0);
 
         return hashCode.ToHashCode();
     }
@@ -134,6 +156,9 @@ public sealed class RemoteAttachmentsDestinationConfiguration : IDynamicJson
             return false;
         }
 
+        if (Equals(GoogleCloudSettings, other.GoogleCloudSettings) == false)
+            return false;
+
         return true;
     }
 
@@ -144,6 +169,7 @@ public sealed class RemoteAttachmentsDestinationConfiguration : IDynamicJson
             [nameof(Disabled)] = Disabled,
             [nameof(S3Settings)] = S3Settings?.ToJson(),
             [nameof(AzureSettings)] = AzureSettings?.ToJson(),
+            [nameof(GoogleCloudSettings)] = GoogleCloudSettings?.ToJson(),
         };
     }
 
@@ -160,16 +186,29 @@ public sealed class RemoteAttachmentsDestinationConfiguration : IDynamicJson
         if (Disabled)
             return false;
 
-        return S3Settings.IsConfigured() || AzureSettings.IsConfigured();
+        return ConfiguredUploadersCount() > 0;
     }
 
     internal void AssertConfiguration(string key, string databaseName = null)
     {
         var databaseNameStr = string.IsNullOrEmpty(databaseName) ? string.Empty : $" for database '{databaseName}'";
 
-        if (S3Settings.IsConfigured() == false && AzureSettings.IsConfigured() == false)
+        var configuredUploaders = ConfiguredUploadersCount();
+        if (configuredUploaders == 0)
             throw new InvalidOperationException($"Exactly one uploader for {nameof(RemoteAttachmentsConfiguration)}{databaseNameStr} must be configured.");
-        if (S3Settings.IsConfigured() && AzureSettings.IsConfigured())
+        if (configuredUploaders > 1)
             throw new InvalidOperationException($"Only one uploader for {nameof(RemoteAttachmentsConfiguration)}{databaseNameStr} can be configured.");
+    }
+
+    private int ConfiguredUploadersCount()
+    {
+        var count = 0;
+        if (S3Settings.IsConfigured())
+            count++;
+        if (AzureSettings.IsConfigured())
+            count++;
+        if (GoogleCloudSettings.IsConfigured())
+            count++;
+        return count;
     }
 }

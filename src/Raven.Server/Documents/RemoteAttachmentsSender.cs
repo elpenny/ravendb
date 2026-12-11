@@ -265,7 +265,7 @@ namespace Raven.Server.Documents
 
                             if (_uploaderByIdentifier.TryGetValue(identifier, out var uploader) == false)
                             {
-                                uploader = new AttachmentUploader(UploaderSettings.GenerateDirectUploaderSettingsForAttachments(_database, identifier, destination.S3Settings, destination.AzureSettings), Logger, _token);
+                                uploader = new AttachmentUploader(UploaderSettings.GenerateDirectUploaderSettingsForAttachments(_database, identifier, destination), Logger, _token);
                                 _uploaderByIdentifier[identifier] = uploader;
                             }
 

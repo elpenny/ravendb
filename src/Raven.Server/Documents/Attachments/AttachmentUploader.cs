@@ -36,6 +36,9 @@ public sealed class AttachmentUploader : DirectFileUploader
             case BackupConfiguration.BackupDestination.Azure:
                 return GetObjectMetadataFromAzureAsync(_settings.AzureSettings, folderName, objKeyName);
 
+            case BackupConfiguration.BackupDestination.GoogleCloud:
+                return GetObjectMetadataFromGoogleCloudAsync(_settings.GoogleCloudSettings, folderName, objKeyName);
+
             default:
                 throw new ArgumentOutOfRangeException($"Missing implementation for direct upload destination '{_destination}'");
         }
@@ -50,6 +53,9 @@ public sealed class AttachmentUploader : DirectFileUploader
 
             case BackupConfiguration.BackupDestination.Azure:
                 return GetObjectSizeAzureAsync(folderName, objKeyName);
+
+            case BackupConfiguration.BackupDestination.GoogleCloud:
+                return GetObjectSizeGoogleCloudAsync(folderName, objKeyName);
 
             default:
                 throw new ArgumentOutOfRangeException($"Missing implementation for direct upload destination '{_destination}'");

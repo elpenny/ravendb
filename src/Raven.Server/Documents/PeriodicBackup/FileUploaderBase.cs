@@ -95,6 +95,15 @@ public abstract class FileUploaderBase : FileUploaderDownloaderBase
         }
     }
 
+    protected async Task<IDictionary<string, string>> GetObjectMetadataFromGoogleCloudAsync(GoogleCloudSettings settings, string folderName, string fileName)
+    {
+        using (var client = new RavenGoogleCloudClient(settings, _settings.Configuration, progress: null, TaskCancelToken.Token))
+        {
+            var key = CombinePathAndKey(settings.RemoteFolderName, folderName, fileName);
+            return await client.GetObjectMetadataAsync(key);
+        }
+    }
+
     protected async Task<long?> GetObjectSizeS3Async(string folderName, string objKeyName)
     {
         IDictionary<string, string> metadata = await GetObjectMetadataFromS3Async(_settings.S3Settings, folderName, objKeyName);
@@ -104,6 +113,12 @@ public abstract class FileUploaderBase : FileUploaderDownloaderBase
     protected async Task<long?> GetObjectSizeAzureAsync(string folderName, string objKeyName)
     {
         IDictionary<string, string> metadata = await GetObjectMetadataFromAzureAsync(_settings.AzureSettings, folderName, objKeyName);
+        return GetObjectSizeFromMetadataInternal(metadata);
+    }
+
+    protected async Task<long?> GetObjectSizeGoogleCloudAsync(string folderName, string objKeyName)
+    {
+        IDictionary<string, string> metadata = await GetObjectMetadataFromGoogleCloudAsync(_settings.GoogleCloudSettings, folderName, objKeyName);
         return GetObjectSizeFromMetadataInternal(metadata);
     }
 

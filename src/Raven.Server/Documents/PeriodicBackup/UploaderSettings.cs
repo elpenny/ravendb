@@ -50,10 +50,11 @@ public sealed class UploaderSettings
         };
     }
 
-    public static UploaderSettings GenerateDirectUploaderSettingsForAttachments(DocumentDatabase database, string taskName, RemoteAttachmentsS3Settings remoteS3Settings, RemoteAttachmentsAzureSettings remoteAzureSettings)
+    public static UploaderSettings GenerateDirectUploaderSettingsForAttachments(DocumentDatabase database, string taskName, RemoteAttachmentsDestinationConfiguration destination)
     {
-        var s3Settings = remoteS3Settings?.ToS3Settings();
-        var azureSettings = remoteAzureSettings?.ToAzureSettings();
+        var s3Settings = destination.S3Settings?.ToS3Settings();
+        var azureSettings = destination.AzureSettings?.ToAzureSettings();
+        var googleCloudSettings = destination.GoogleCloudSettings?.ToGoogleCloudSettings();
 
         return new UploaderSettings(database.Configuration.Backup)
         {
@@ -61,9 +62,11 @@ public sealed class UploaderSettings
                 database, updateServerWideSettingsFunc: null, serverWide: false),
             AzureSettings = BackupTask.GetBackupConfigurationFromScript(azureSettings, x => JsonDeserializationServer.AzureSettings(x),
                 database, updateServerWideSettingsFunc: null, serverWide: false),
+            GoogleCloudSettings = BackupTask.GetBackupConfigurationFromScript(googleCloudSettings, x => JsonDeserializationServer.GoogleCloudSettings(x),
+                database, updateServerWideSettingsFunc: null, serverWide: false),
             DatabaseName = database.Name,
             TaskName = taskName,
-            Destination = BackupConfigurationHelper.DestinationForDirectUpload(database.Configuration.Backup, s3Settings, azureSettings, glacierSettings: null, googleCloudSettings: null, ftpSettings: null),
+            Destination = BackupConfigurationHelper.DestinationForDirectUpload(database.Configuration.Backup, s3Settings, azureSettings, glacierSettings: null, googleCloudSettings, ftpSettings: null),
         };
     }
 

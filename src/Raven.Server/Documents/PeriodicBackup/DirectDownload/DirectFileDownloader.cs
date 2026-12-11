@@ -24,6 +24,9 @@ public sealed class DirectFileDownloader : FileUploaderDownloaderBase, IDisposab
             case BackupConfiguration.BackupDestination.Azure:
                 _restoreSource = new DownloadFromAzure(new RestoreFromAzureConfiguration() { Settings = _settings.AzureSettings }, database.Configuration.Backup, TaskCancelToken.Token);
                 return _restoreSource.GetStream(CombinePathAndKey(_settings.AzureSettings.RemoteFolderName, folderName, fileName));
+            case BackupConfiguration.BackupDestination.GoogleCloud:
+                _restoreSource = new DownloadFromGoogleCloud(_settings.GoogleCloudSettings, database.Configuration.Backup, TaskCancelToken.Token);
+                return _restoreSource.GetStream(CombinePathAndKey(_settings.GoogleCloudSettings.RemoteFolderName, folderName, fileName));
             default:
                 throw new ArgumentOutOfRangeException($"Missing implementation for direct upload destination '{_destination}'");
         }
