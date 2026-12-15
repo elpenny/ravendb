@@ -282,7 +282,6 @@ export function RemoteAttachmentsAzureFields({ asyncTest }: RemoteAttachmentsDes
 export function RemoteAttachmentsGoogleCloudFields({ asyncTest }: RemoteAttachmentsDestinationFieldsProps) {
     const { control, getValues } = useFormContext<RemoteAttachmentsDestinationFormData>();
 
-    // a saved key is hidden at first, like the other secrets on this page
     const { value: isCredentialsJsonVisible, toggle: toggleCredentialsJsonVisible } = useBoolean(
         !getValues("googleCloud.googleCredentialsJson")
     );

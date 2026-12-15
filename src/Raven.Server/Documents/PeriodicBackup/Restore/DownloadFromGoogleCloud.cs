@@ -8,15 +8,7 @@ using Raven.Server.Documents.PeriodicBackup.GoogleCloud;
 
 namespace Raven.Server.Documents.PeriodicBackup.Restore;
 
-/// <summary>
-/// Downloads a single object from Google Cloud Storage as a stream.
-/// </summary>
-/// <remarks>
-/// The Google Cloud SDK has no API that returns a stream: it downloads into a stream that is given to it,
-/// so <see cref="RavenGoogleCloudClient.DownloadObject"/> runs the download in the background and pipes it to the returned stream.
-/// That download needs its client for as long as the stream is read, while the callers may dispose this download source
-/// before they finish reading (see RemoteGetAttachmentStrategyProcessor). So every stream gets its own client and owns it.
-/// </remarks>
+// every stream owns its client: callers may dispose this source before they read the stream (RemoteGetAttachmentStrategyProcessor)
 public sealed class DownloadFromGoogleCloud : IDownloadSource
 {
     private readonly GoogleCloudSettings _settings;
@@ -38,8 +30,7 @@ public sealed class DownloadFromGoogleCloud : IDownloadSource
         {
             client = new RavenGoogleCloudClient(_settings, _backupConfiguration, progress: null, cts.Token);
 
-            // fail here, before the caller starts writing a response, when the object is missing or can't be read
-            // (like the S3 and Azure downloads do). otherwise the error shows up only on the first read
+            // fail before the caller starts writing the response, like the S3 and Azure downloads
             Google.Apis.Storage.v1.Data.Object obj;
             try
             {
@@ -47,7 +38,6 @@ public sealed class DownloadFromGoogleCloud : IDownloadSource
             }
             catch (Google.GoogleApiException e) when (e.HttpStatusCode == HttpStatusCode.NotFound)
             {
-                // the SDK message starts with "The service storage has thrown an exception. HttpStatusCode is NotFound."
                 throw new FileNotFoundException($"No such object '{path}' in Google Cloud bucket '{_settings.BucketName}'.", path, e);
             }
             catch (Google.GoogleApiException e) when (e.HttpStatusCode == HttpStatusCode.Forbidden)
@@ -71,10 +61,6 @@ public sealed class DownloadFromGoogleCloud : IDownloadSource
         // the clients are owned by the streams returned from GetStream
     }
 
-    /// <summary>
-    /// Read-only stream over a running download that owns what the download needs (its client and cancellation),
-    /// and fails when the download ends before the object's full size.
-    /// </summary>
     public sealed class OwningDownloadStream : Stream
     {
         private readonly Stream _inner;
@@ -124,8 +110,7 @@ public sealed class DownloadFromGoogleCloud : IDownloadSource
         {
             _position += read;
 
-            // the pipe ends the stream (returns 0) also when no data arrived within its read timeout,
-            // so a download that stalled would otherwise look like a complete (but truncated) object
+            // the pipe also ends the stream on its read timeout, so a stalled download would look complete
             if (read == 0 && requested > 0 && _expectedLength.HasValue && _position != _expectedLength.Value)
                 throw new IOException($"The download of '{_path}' from Google Cloud ended after {_position:#,#0} bytes, but the object has {_expectedLength.Value:#,#0} bytes.");
 
@@ -148,7 +133,6 @@ public sealed class DownloadFromGoogleCloud : IDownloadSource
             {
                 _disposed = true;
 
-                // stop the background download if the stream wasn't read to the end
                 _cts.Cancel();
                 _inner.Dispose();
                 _owner?.Dispose();
