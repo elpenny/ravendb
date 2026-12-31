@@ -2142,10 +2142,28 @@ namespace Raven.Server.ServerWide
         public Task<(long Index, object Result)> ModifySchemaValidation(TransactionOperationContext context, string databaseName, BlittableJsonReaderObject configurationJson, string raftRequestId)
         {
             var schemaValidationConfiguration = JsonDeserializationCluster.SchemaValidationConfiguration(configurationJson);
-            ValidateSchemaConfiguration(context, schemaValidationConfiguration);            
-            
+            ValidateSchemaConfiguration(context, schemaValidationConfiguration);
+
+            // the command keeps the stored time of the definitions that did not change
+            SetSchemaLastModifiedTime(schemaValidationConfiguration, existing: null);
+
             var editSchemaValidation = new EditSchemaValidationConfigurationCommand(schemaValidationConfiguration, databaseName, raftRequestId);
             return SendToLeaderAsync(editSchemaValidation);
+        }
+
+        private static void SetSchemaLastModifiedTime(SchemaValidationConfiguration configuration, SchemaValidationConfiguration existing)
+        {
+            if (configuration?.ValidatorsPerCollection == null)
+                return;
+
+            DateTime now = DateTime.UtcNow;
+            foreach ((string collection, SchemaDefinition definition) in configuration.ValidatorsPerCollection)
+            {
+                SchemaDefinition existingDefinition = null;
+                existing?.ValidatorsPerCollection?.TryGetValue(collection, out existingDefinition);
+
+                definition.LastModifiedTime = definition.IsSameAs(existingDefinition) ? existingDefinition.LastModifiedTime : now;
+            }
         }
 
         private void ValidateSchemaConfiguration(JsonOperationContext context, SchemaValidationConfiguration definitions)
@@ -3236,6 +3254,12 @@ namespace Raven.Server.ServerWide
 
                     if (dbRecordExist && index.HasValue == false)
                         throw new ConcurrencyException($"Database '{databaseName}' already exists!");
+
+                    if (record.SchemaValidation != null)
+                    {
+                        using (RawDatabaseRecord existingRecord = Cluster.ReadRawDatabaseRecord(context, databaseName))
+                            SetSchemaLastModifiedTime(record.SchemaValidation, existingRecord?.SchemaValidationConfiguration);
+                    }
                 }
 
                 DatabaseHelper.FillDatabaseTopology(this, context, databaseName, record, replicationFactor, index, isRestore);
